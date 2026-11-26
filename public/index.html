@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Saved sellers search</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { font-family: system-ui, sans-serif; color: #1a1a1a; }
+  body { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  input, select, button, textarea { font: inherit; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+  input[name=q] { flex: 1; min-width: 220px; }
+  input[name=maxPrice] { width: 110px; }
+  button { background: #1a56db; color: #fff; border-color: #1a56db; cursor: pointer; }
+  button.secondary { background: #fff; color: #1a1a1a; border-color: #bbb; }
+  .bar { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .muted { color: #666; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+  th { background: #f6f6f6; position: sticky; top: 0; }
+  td.num { text-align: right; white-space: nowrap; }
+  .best { background: #e8f7ec; }
+  .pricey { background: #fdeceb; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #eee; }
+  .tag.green { background: #cdeed6; } .tag.red { background: #f8cfcb; }
+  details { margin: 12px 0; } summary { cursor: pointer; font-weight: 600; }
+  h2 { font-size: 15px; margin: 22px 0 6px; }
+  #err { color: #b00020; margin: 8px 0; }
+  textarea { width: 100%; height: 160px; box-sizing: border-box; font-family: monospace; }
+  a { color: #1a56db; }
+</style>
+</head>
+<body>
+<h1>Saved sellers search (eBay UK)</h1>
+
+<details id="sellersBox">
+  <summary>Sellers (<span id="count">0</span>)</summary>
+  <p class="muted">One username per line (or comma-separated). Use the seller's eBay <em>username</em>, not the shop name. Saved on this computer.</p>
+  <textarea id="sellersText" placeholder="seller_one&#10;seller_two"></textarea>
+  <p><button type="button" id="saveSellers">Save sellers</button> <span class="muted" id="saved"></span></p>
+</details>
+
+<form id="f">
+  <input name="q" placeholder="e.g. rtx 3060, ddr4 16gb, ssd 1tb" autofocus required>
+  <select name="condition">
+    <option value="">Any condition</option><option value="NEW">New</option><option value="USED">Used</option>
+  </select>
+  <input name="maxPrice" type="number" step="0.01" placeholder="Max £">
+  <button>Search</button>
+</form>
+
+<div id="err"></div>
+<div id="status" class="muted"></div>
+
+<div class="bar" id="viewBar" hidden>
+  <label><input type="radio" name="view" value="product" checked> Compare same item</label>
+  <label><input type="radio" name="view" value="seller"> By seller</label>
+  <label><input type="radio" name="view" value="all"> All, cheapest first</label>
+</div>
+<div id="out"></div>
+
+<script>
+let items = [];
+const $ = s => document.querySelector(s);
+const gbp = n => '£' + n.toFixed(2);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function loadSellers() {
+  const j = await (await fetch('/api/sellers')).json();
+  $('#sellersText').value = j.sellers.join('\n');
+  $('#count').textContent = j.sellers.length;
+  if (!j.sellers.length) $('#sellersBox').open = true;
+}
+$('#saveSellers').onclick = async () => {
+  const r = await fetch('/api/sellers', { method: 'POST', body: JSON.stringify({ text: $('#sellersText').value }) });
+  const j = await r.json();
+  $('#count').textContent = j.sellers.length;
+  $('#saved').textContent = `Saved ${j.sellers.length} sellers`;
+};
+
+// Group "same item": by eBay product id if present, else by model number + condition.
+const MODEL = /\b[A-Za-z]{1,4}-?\d{3,5}[A-Za-z]{0,2}\b/;
+function keyFor(it) {
+  if (it.epid) return 'epid:' + it.epid;
+  const m = it.title.match(MODEL);
+  const cond = /new/i.test(it.condition || '') ? 'new' : 'used';
+  if (m) return `model:${m[0].toLowerCase().replace('-', '')}|${cond}`;
+  return 'title:' + it.title.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/).slice(0, 5).join(' ') + '|' + cond;
+}
+
+function row(it, cheapest) {
+  const mult = cheapest ? it.total / cheapest : null;
+  const cls = mult === 1 ? 'best' : (mult && mult >= 1.5 ? 'pricey' : '');
+  const badge = mult === 1 ? '<span class="tag green">cheapest</span>' : (mult ? `<span class="tag ${mult >= 1.5 ? 'red' : ''}">${mult.toFixed(1)}×</span>` : '');
+  return `<tr class="${cls}">
+    <td><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a><div class="muted">${esc(it.condition || '')}${it.buyingOptions.includes('AUCTION') ? ' · auction' : ''}</div></td>
+    <td>${esc(it.seller)}<div class="muted">${esc(it.feedback || '')}%</div></td>
+    <td class="num">${gbp(it.price)}</td>
+    <td class="num">${it.shippingKnown ? (it.shipping === 0 ? 'Free' : gbp(it.shipping)) : '<span class="muted">see listing</span>'}</td>
+    <td class="num"><strong>${gbp(it.total)}</strong></td>
+    <td>${badge}</td></tr>`;
+}
+const head = '<table><thead><tr><th>Item</th><th>Seller</th><th>Price</th><th>Postage</th><th>Total</th><th></th></tr></thead><tbody>';
+
+function render() {
+  const view = document.querySelector('input[name=view]:checked').value;
+  let html = '';
+  if (view === 'all') {
+    html = head + [...items].sort((a, b) => a.total - b.total).map(i => row(i)).join('') + '</tbody></table>';
+  } else if (view === 'seller') {
+    const by = {};
+    items.forEach(i => (by[i.seller] ??= []).push(i));
+    html = Object.entries(by).sort((a, b) => Math.min(...a[1].map(x => x.total)) - Math.min(...b[1].map(x => x.total)))
+      .map(([s, list]) => `<h2>${esc(s)} <span class="muted">(${list.length} items)</span></h2>` + head + list.sort((a, b) => a.total - b.total).map(i => row(i)).join('') + '</tbody></table>').join('');
+  } else {
+    const by = {};
+    items.forEach(i => (by[keyFor(i)] ??= []).push(i));
+    const groups = Object.values(by).sort((a, b) => b.length - a.length || a[0].total - b[0].total);
+    html = groups.map(list => {
+      list.sort((a, b) => a.total - b.total);
+      const sellersN = new Set(list.map(i => i.seller)).size;
+      const label = list.length > 1 ? `${list.length} listings from ${sellersN} seller${sellersN > 1 ? 's' : ''}` : '1 listing';
+      return `<h2>${esc(list[0].title)} <span class="muted">${label}</span></h2>` + head + list.map(i => row(i, list.length > 1 ? list[0].total : null)).join('') + '</tbody></table>';
+    }).join('');
+  }
+  $('#out').innerHTML = html || '<p class="muted">No results from your saved sellers.</p>';
+}
+document.querySelectorAll('input[name=view]').forEach(r => r.onchange = render);
+
+$('#f').onsubmit = async e => {
+  e.preventDefault();
+  $('#err').textContent = ''; $('#out').innerHTML = ''; $('#status').textContent = 'Searching…'; $('#viewBar').hidden = true;
+  const p = new URLSearchParams(new FormData(e.target));
+  const r = await fetch('/api/search?' + p);
+  const j = await r.json();
+  $('#status').textContent = '';
+  if (!r.ok) { $('#err').textContent = j.error; return; }
+  items = j.items;
+  $('#status').textContent = `${items.length} listings across ${new Set(items.map(i => i.seller)).size} of ${j.sellers} sellers`;
+  $('#viewBar').hidden = false;
+  render();
+};
+loadSellers();
+</script>
+</body>
+</html>

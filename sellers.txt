@@ -1,0 +1,7 @@
+# one eBay username per line
+seller_one
+seller_two
+seller_three
+seller_four
+seller_five
+seller_six
