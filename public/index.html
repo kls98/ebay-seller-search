@@ -135,8 +135,8 @@ document.querySelectorAll('input[name=view]').forEach(r => r.onchange = render);
 
 // ---- link mode: eBay's own search, restricted to specific sellers, no API keys needed ----
 const batchInput = $('#batchSize');
-batchInput.value = localStorage.batchSize || 10;
-batchInput.onchange = () => { localStorage.batchSize = Math.max(1, parseInt(batchInput.value) || 10); };
+batchInput.value = localStorage.batchSize || 25;
+batchInput.onchange = () => { localStorage.batchSize = Math.max(1, parseInt(batchInput.value) || 25); };
 
 function ebayUrl(q, sellers, condition, maxPrice) {
   const p = new URLSearchParams({
@@ -159,7 +159,7 @@ async function buildLinks() {
   if (!q) { $('#err').textContent = 'Enter a search term'; return []; }
   const { sellers } = await (await fetch('/api/sellers')).json();
   if (!sellers.length) { $('#err').textContent = 'No sellers saved yet. Add some in the Sellers box.'; return []; }
-  const size = Math.max(1, parseInt(batchInput.value) || 10);
+  const size = Math.max(1, parseInt(batchInput.value) || 25);
   const out = [];
   for (let i = 0; i < sellers.length; i += size) {
     const chunk = sellers.slice(i, i + size);
