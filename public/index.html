@@ -4,87 +4,380 @@
 <meta charset="utf-8">
 <title>Saved sellers search</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
 <style>
-  :root { font-family: system-ui, sans-serif; color: #1a1a1a; }
-  body { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
-  h1 { font-size: 20px; margin: 0 0 16px; }
-  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-  input, select, button, textarea { font: inherit; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
-  input[name=q] { flex: 1; min-width: 220px; }
-  input[name=maxPrice] { width: 110px; }
-  button { background: #1a56db; color: #fff; border-color: #1a56db; cursor: pointer; }
-  button.secondary { background: #fff; color: #1a1a1a; border-color: #bbb; }
-  .bar { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
-  .muted { color: #666; font-size: 13px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
-  th { background: #f6f6f6; position: sticky; top: 0; }
-  td.num { text-align: right; white-space: nowrap; }
-  .best { background: #e8f7ec; }
-  .pricey { background: #fdeceb; }
-  .tag { display: inline-block; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #eee; }
-  .tag.green { background: #cdeed6; } .tag.red { background: #f8cfcb; }
-  details { margin: 12px 0; } summary { cursor: pointer; font-weight: 600; }
-  h2 { font-size: 15px; margin: 22px 0 6px; }
-  #err { color: #b00020; margin: 8px 0; }
-  textarea { width: 100%; height: 160px; box-sizing: border-box; font-family: monospace; }
-  a { color: #1a56db; }
+  :root {
+    --page: #E4E9EE;
+    --panel: #F7F9FA;
+    --ink: #18222D;
+    --slate: #5D6B79;
+    --rule: #C5CED6;
+    --mark: #FFD84A;
+    --error: #B3261E;
+    --good: #DDF1E3;
+    --pricey: #F8E1DF;
+    font-family: Archivo, "Arial Narrow", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--page);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; line-height: 1.5; }
+  main { max-width: 1240px; margin: 0 auto; padding: 48px 24px 80px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  /* ---- top: the count is the headline ---- */
+  h1 {
+    margin: 0;
+    font-size: clamp(44px, 7.5vw, 92px);
+    font-weight: 800;
+    font-stretch: 72%;
+    line-height: .92;
+    letter-spacing: -0.01em;
+  }
+  .lede { margin: 14px 0 28px; max-width: 60ch; color: var(--slate); font-size: 17px; }
+
+  /* ---- search ---- */
+  .search { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: stretch; }
+  .search input, .search select, .search button { font: inherit; border-radius: 6px; }
+  .search input[name=q] {
+    font-size: 24px; font-stretch: 85%; padding: 12px 16px; min-width: 0;
+    border: 2px solid var(--ink); background: #fff; color: var(--ink);
+  }
+  .search select, .search input[name=maxPrice] {
+    font-size: 16px; padding: 0 12px; border: 1px solid var(--rule); background: #fff; color: var(--ink);
+  }
+  .search input[name=maxPrice] { width: 110px; }
+  .btn {
+    font: inherit; font-weight: 650; font-size: 16px; padding: 0 20px; min-height: 48px;
+    border-radius: 6px; border: 2px solid var(--ink); cursor: pointer; white-space: nowrap;
+    background: var(--ink); color: #fff;
+  }
+  .btn.quiet { background: transparent; color: var(--ink); }
+  .btn:active { transform: translateY(1px); }
+  .search-actions { display: flex; gap: 10px; }
+  #msg { min-height: 24px; margin: 12px 0 0; color: var(--slate); }
+  #msg.error { color: var(--error); }
+  #msg button { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+
+  /* ---- roster ---- */
+  .roster { margin-top: 36px; background: var(--panel); border-radius: 10px; padding: 24px 24px 28px; }
+  .roster-head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; margin-bottom: 20px; }
+  .roster-head h2 { margin: 0; font-size: 22px; font-weight: 750; font-stretch: 80%; }
+  .roster-head label { color: var(--slate); font-size: 15px; }
+  .roster-head input { font: inherit; width: 56px; padding: 2px 6px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+  .roster-head .link { margin-left: auto; }
+  .link { font: inherit; font-size: 15px; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+
+  .batches { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); row-gap: 28px; }
+  .batch { padding: 0 14px; border-left: 1px solid var(--rule); min-width: 0; }
+  .batch-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .batch h3 { margin: 0; font-size: 19px; font-weight: 750; font-stretch: 78%; white-space: nowrap; }
+  /* The one animated moment: a highlighter stroke across an opened batch. */
+  .mark {
+    background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 85% / 0% 55%;
+    transition: background-size .45s cubic-bezier(.3, .7, .2, 1);
+    padding: 0 2px;
+  }
+  .opened .mark { background-size: 100% 55%; }
+  .batch .count { color: var(--slate); font-weight: 400; font-size: 15px; }
+  .open {
+    font-size: 14px; font-weight: 650; color: var(--ink); text-decoration: none;
+    border: 1.5px solid var(--ink); border-radius: 5px; padding: 3px 10px; white-space: nowrap;
+  }
+  .open:hover { background: var(--ink); color: #fff; }
+  .opened .open { border-color: var(--rule); color: var(--slate); }
+
+  .names { list-style: none; margin: 0; padding: 0; }
+  .names li {
+    display: flex; align-items: baseline; gap: 6px; padding: 1px 4px; margin: 0 -4px; border-radius: 4px;
+    font-size: 15px; font-stretch: 75%; line-height: 1.6;
+  }
+  .names li:hover, .names li:focus-within { background: #fff; }
+  .names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+  .names .note { color: var(--slate); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; min-width: 0; }
+  .names .rm {
+    margin-left: auto; flex: none; font: inherit; font-size: 15px; line-height: 1; padding: 2px 5px;
+    background: none; border: 0; border-radius: 3px; color: var(--slate); cursor: pointer; opacity: 0;
+  }
+  .names li:hover .rm, .names .rm:focus-visible { opacity: 1; }
+  .names .rm:hover { color: var(--error); }
+  @media (hover: none) { .names .rm { opacity: .6; } }
+
+  .add { display: flex; gap: 10px; margin-top: 28px; max-width: 520px; }
+  .add input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+  .add .btn { min-height: 44px; }
+  .bulk { margin-top: 20px; }
+  .bulk textarea { width: 100%; height: 280px; font: inherit; font-stretch: 80%; font-size: 15px; padding: 12px; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+  .bulk p { display: flex; gap: 10px; align-items: center; margin: 10px 0 0; }
+  .empty { color: var(--slate); margin: 0; }
+
+  /* ---- API results (only when eBay keys are set) ---- */
+  .results { margin-top: 36px; }
+  .views { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; }
+  .results h2 { font-size: 17px; font-weight: 700; font-stretch: 85%; margin: 26px 0 6px; }
+  .results h2 .count { color: var(--slate); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; background: var(--panel); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--slate); }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td .sub { color: var(--slate); font-size: 13px; }
+  tr.best { background: var(--good); }
+  tr.pricey { background: var(--pricey); }
+  td a { color: var(--ink); }
+
+  @media (max-width: 760px) {
+    main { padding-top: 32px; }
+    .search { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .search input[name=q] { grid-column: 1 / -1; }
+    .search select, .search input[name=maxPrice] { width: 100%; min-width: 0; }
+    .search-actions { grid-column: 1 / -1; }
+    .search-actions .btn { flex: 1; }
+    .search select, .search input[name=maxPrice] { min-height: 44px; }
+    .roster { padding: 20px 16px; }
+    .batch { padding: 0 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mark { transition: none; } }
 </style>
 </head>
 <body>
-<h1>Saved sellers search (eBay UK)</h1>
+<main>
+  <h1 id="title">Search your saved sellers</h1>
+  <p class="lede">One search, sent to every seller you’ve saved on eBay UK and sorted cheapest first, postage included.</p>
 
-<details id="sellersBox">
-  <summary>Sellers (<span id="count">0</span>)</summary>
-  <p class="muted">One username per line (or comma-separated). Use the seller's eBay <em>username</em>, not the shop name. Saved on this computer.</p>
-  <textarea id="sellersText" placeholder="seller_one&#10;seller_two"></textarea>
-  <p><button type="button" id="saveSellers">Save sellers</button> <span class="muted" id="saved"></span></p>
-</details>
+  <form id="f" class="search" autocomplete="off">
+    <label class="visually-hidden" for="q">What are you looking for?</label>
+    <input id="q" name="q" placeholder="rtx 3060, thinkpad t480, ddr4 16gb…" autofocus>
+    <label class="visually-hidden" for="condition">Condition</label>
+    <select id="condition" name="condition">
+      <option value="">Any condition</option><option value="NEW">New</option><option value="USED">Used</option>
+    </select>
+    <label class="visually-hidden" for="maxPrice">Maximum price in pounds</label>
+    <input id="maxPrice" name="maxPrice" type="number" min="0" step="0.01" placeholder="Max £">
+    <div class="search-actions">
+      <button class="btn" id="openAll" type="button">Open all on eBay</button>
+      <button class="btn" id="compare" type="button" hidden>Compare here</button>
+    </div>
+  </form>
+  <p id="msg" role="status" aria-live="polite"></p>
 
-<form id="f">
-  <input name="q" placeholder="e.g. rtx 3060, ddr4 16gb, ssd 1tb" autofocus required>
-  <select name="condition">
-    <option value="">Any condition</option><option value="NEW">New</option><option value="USED">Used</option>
-  </select>
-  <input name="maxPrice" type="number" step="0.01" placeholder="Max £">
-  <button id="apiBtn" hidden>Search</button>
-  <button type="button" id="linkBtn">Open on eBay</button>
-  <label class="muted" title="How many sellers go into one eBay search. eBay caps this; lower it if results ignore some sellers.">
-    Sellers per tab <input id="batchSize" type="number" min="1" max="50" style="width:60px">
-  </label>
-</form>
-<div id="links"></div>
+  <section class="roster" aria-labelledby="rosterTitle">
+    <div class="roster-head">
+      <h2 id="rosterTitle">Your sellers</h2>
+      <label>Sellers per eBay search <input id="batchSize" type="number" min="1" max="50"></label>
+      <button class="link" id="bulkToggle" type="button">Edit as text</button>
+    </div>
+    <div id="batches" class="batches"></div>
+    <form id="add" class="add">
+      <label class="visually-hidden" for="addName">Seller username to add</label>
+      <input id="addName" placeholder="Add a seller’s username">
+      <button class="btn quiet" type="submit">Add seller</button>
+    </form>
+    <div id="bulk" class="bulk" hidden>
+      <label class="visually-hidden" for="bulkText">Seller list, one username per line</label>
+      <textarea id="bulkText" spellcheck="false"></textarea>
+      <p><button class="btn" id="bulkSave" type="button">Save list</button>
+        <span style="color:var(--slate)">One username per line. Anything after # is a note.</span></p>
+    </div>
+  </section>
 
-<div id="err"></div>
-<div id="status" class="muted"></div>
-
-<div class="bar" id="viewBar" hidden>
-  <label><input type="radio" name="view" value="product" checked> Compare same item</label>
-  <label><input type="radio" name="view" value="seller"> By seller</label>
-  <label><input type="radio" name="view" value="all"> All, cheapest first</label>
-</div>
-<div id="out"></div>
+  <section class="results" id="results" hidden>
+    <div class="views" role="radiogroup" aria-label="Group results">
+      <label><input type="radio" name="view" value="product" checked> Same item side by side</label>
+      <label><input type="radio" name="view" value="seller"> By seller</label>
+      <label><input type="radio" name="view" value="all"> Everything, cheapest first</label>
+    </div>
+    <div id="out"></div>
+  </section>
+</main>
 
 <script>
-let items = [];
 const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const gbp = n => '£' + n.toFixed(2);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-async function loadSellers() {
-  const j = await (await fetch('/api/sellers')).json();
-  $('#sellersText').value = j.sellers.join('\n');
-  $('#count').textContent = j.sellers.length;
-  if (!j.sellers.length) $('#sellersBox').open = true;
+let entries = [];        // [{ name, note }]
+let opened = new Set();  // batch indexes opened for the current search
+let openedFor = '';      // which search `opened` belongs to
+let apiMode = false;
+let items = [];
+
+// ---------- state helpers ----------
+const batchInput = $('#batchSize');
+batchInput.value = localStorage.batchSize || 25;
+const batchSize = () => Math.max(1, parseInt(batchInput.value) || 25);
+
+function batches() {
+  const size = batchSize(), out = [];
+  for (let i = 0; i < entries.length; i += size) out.push(entries.slice(i, i + size));
+  return out;
 }
-$('#saveSellers').onclick = async () => {
-  const r = await fetch('/api/sellers', { method: 'POST', body: JSON.stringify({ text: $('#sellersText').value }) });
-  const j = await r.json();
-  $('#count').textContent = j.sellers.length;
-  $('#saved').textContent = `Saved ${j.sellers.length} sellers`;
+
+function query() {
+  return { q: $('#q').value.trim(), condition: $('#condition').value, maxPrice: $('#maxPrice').value };
+}
+const searchKey = () => JSON.stringify([query(), batchSize(), entries.length]);
+
+function ebayUrl(names) {
+  const { q, condition, maxPrice } = query();
+  const p = new URLSearchParams({
+    _nkw: q,
+    _sop: '15',       // sort: price + postage, lowest first
+    _fss: '1',        // enable the sellers filter
+    _saslop: '1',     // 1 = only these sellers
+    _sasl: names.join(','),
+  });
+  if (condition === 'NEW') p.set('LH_ItemCondition', '1000');
+  if (condition === 'USED') p.set('LH_ItemCondition', '3000');
+  if (maxPrice) p.set('_udhi', maxPrice);
+  return 'https://www.ebay.co.uk/sch/i.html?' + p;
+}
+
+function say(text, { error = false, undo = null } = {}) {
+  const m = $('#msg');
+  m.className = error ? 'error' : '';
+  m.textContent = text;
+  if (undo) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Undo';
+    b.onclick = undo;
+    m.append(' ', b);
+  }
+}
+
+// ---------- rendering ----------
+function syncOpened() {
+  const key = searchKey();
+  if (key !== openedFor) { opened = new Set(); openedFor = key; }
+}
+
+function renderHeader() {
+  const n = entries.length, b = batches().length;
+  $('#title').textContent = n ? `Search ${n} seller${n === 1 ? '' : 's'}` : 'Search your saved sellers';
+  $('#openAll').textContent = b > 1 ? `Open all ${b} on eBay` : 'Open on eBay';
+}
+
+function renderRoster() {
+  syncOpened();
+  renderHeader();
+  const list = batches();
+  if (!list.length) {
+    $('#batches').innerHTML = '<p class="empty">No sellers yet. Add a username below, or paste your whole list with “Edit as text”.</p>';
+    return;
+  }
+  const hasQuery = !!query().q;
+  let start = 0;
+  $('#batches').innerHTML = list.map((chunk, i) => {
+    const isOpen = opened.has(i);
+    const names = chunk.map((e, j) => `
+      <li><span class="name" title="${esc(e.name)}">${esc(e.name)}</span>${e.note ? `<span class="note" title="${esc(e.note)}">${esc(e.note)}</span>` : ''}
+        <button class="rm" type="button" data-i="${start + j}" aria-label="Remove ${esc(e.name)}" title="Remove">×</button></li>`).join('');
+    start += chunk.length;
+    return `<section class="batch${isOpen ? ' opened' : ''}" aria-label="Batch ${i + 1}">
+      <div class="batch-head">
+        <h3><span class="mark">Batch ${i + 1}</span> <span class="count">${chunk.length}</span></h3>
+        <a class="open" data-b="${i}" target="_blank" rel="noopener" href="${hasQuery ? esc(ebayUrl(chunk.map(e => e.name))) : '#'}">${isOpen ? 'Reopen' : 'Open'}</a>
+      </div>
+      <ul class="names">${names}</ul>
+    </section>`;
+  }).join('');
+}
+
+function markOpened(i) {
+  opened.add(i);
+  const el = document.querySelectorAll('.batch')[i];
+  if (el) { el.classList.add('opened'); el.querySelector('.open').textContent = 'Reopen'; }
+}
+
+// ---------- opening batches ----------
+$('#batches').addEventListener('click', e => {
+  const link = e.target.closest('.open');
+  if (link) {
+    if (!query().q) { e.preventDefault(); say('Type what you’re looking for first.', { error: true }); $('#q').focus(); return; }
+    markOpened(+link.dataset.b);   // a real link, so pop-up blockers leave it alone
+    return;
+  }
+  const rm = e.target.closest('.rm');
+  if (rm) removeAt(+rm.dataset.i);
+});
+
+function openAll() {
+  if (!query().q) { say('Type what you’re looking for first.', { error: true }); $('#q').focus(); return; }
+  if (!entries.length) { say('Add some sellers first.', { error: true }); $('#addName').focus(); return; }
+  renderRoster();
+  const list = batches();
+  let blocked = 0, done = 0;
+  list.forEach((chunk, i) => {
+    if (opened.has(i)) return;
+    const w = window.open(ebayUrl(chunk.map(e => e.name)), '_blank');
+    if (w) { w.opener = null; markOpened(i); done++; } else blocked++;
+  });
+  if (blocked) say(`Opened ${done} of ${list.length}. Your browser blocked ${blocked}: allow pop-ups for this page, or use each batch’s Open button.`, { error: true });
+  else if (done) say(`Opened ${done} eBay search${done === 1 ? '' : 'es'}, cheapest first.`);
+  else say('All batches are already open for this search. Use Reopen on a batch to open it again.');
+}
+$('#openAll').onclick = openAll;
+
+// Re-point the batch links whenever the search changes.
+['input', 'change'].forEach(ev => $('#f').addEventListener(ev, () => { renderRoster(); if (query().q) say(''); }));
+$('#f').addEventListener('submit', e => e.preventDefault());
+$('#q').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  apiMode ? compare() : openAll();
+});
+batchInput.addEventListener('change', () => { localStorage.batchSize = batchSize(); batchInput.value = batchSize(); renderRoster(); });
+
+// ---------- editing the seller list ----------
+const toText = list => list.map(e => e.note ? `${e.name}  # ${e.note}` : e.name).join('\n');
+
+async function save(list) {
+  const r = await fetch('/api/sellers', { method: 'POST', body: JSON.stringify({ text: toText(list) }) });
+  if (!r.ok) throw new Error('Couldn’t save the seller list. Is the app still running?');
+  entries = (await r.json()).entries;
+  renderRoster();
+}
+
+async function removeAt(i) {
+  const before = entries.slice(), gone = entries[i];
+  try {
+    await save(entries.filter((_, j) => j !== i));
+    say(`Removed ${gone.name}.`, { undo: async () => { await save(before); say(`Put ${gone.name} back.`); } });
+  } catch (err) { say(err.message, { error: true }); }
+}
+
+$('#add').onsubmit = async e => {
+  e.preventDefault();
+  const names = $('#addName').value.split(/[\s,]+/).filter(Boolean);
+  if (!names.length) return;
+  const have = new Set(entries.map(x => x.name.toLowerCase()));
+  const fresh = names.filter(n => !have.has(n.toLowerCase()));
+  if (!fresh.length) { say(`${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} already on your list.`); return; }
+  try {
+    await save([...entries, ...fresh.map(name => ({ name, note: '' }))]);
+    $('#addName').value = '';
+    say(fresh.length === 1 ? `Added ${fresh[0]}.` : `Added ${fresh.length} sellers.`);
+  } catch (err) { say(err.message, { error: true }); }
 };
 
-// Group "same item": by eBay product id if present, else by model number + condition.
+$('#bulkToggle').onclick = () => {
+  const box = $('#bulk'), show = box.hidden;
+  box.hidden = !show;
+  $('#bulkToggle').textContent = show ? 'Close text editor' : 'Edit as text';
+  if (show) { $('#bulkText').value = toText(entries); $('#bulkText').focus(); }
+};
+// Saving the text list goes through the server's parser, so notes and duplicates are handled the same way as the file.
+$('#bulkSave').onclick = async () => {
+  const r = await fetch('/api/sellers', { method: 'POST', body: JSON.stringify({ text: $('#bulkText').value }) });
+  if (!r.ok) { say('Couldn’t save the seller list. Is the app still running?', { error: true }); return; }
+  entries = (await r.json()).entries;
+  renderRoster();
+  say(`Saved ${entries.length} sellers.`);
+};
+
+// ---------- API mode: compare results on this page (needs eBay keys) ----------
 const MODEL = /\b[A-Za-z]{1,4}-?\d{3,5}[A-Za-z]{0,2}\b/;
 function keyFor(it) {
   if (it.epid) return 'epid:' + it.epid;
@@ -93,21 +386,19 @@ function keyFor(it) {
   if (m) return `model:${m[0].toLowerCase().replace('-', '')}|${cond}`;
   return 'title:' + it.title.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/).slice(0, 5).join(' ') + '|' + cond;
 }
-
 function row(it, cheapest) {
   const mult = cheapest ? it.total / cheapest : null;
   const cls = mult === 1 ? 'best' : (mult && mult >= 1.5 ? 'pricey' : '');
-  const badge = mult === 1 ? '<span class="tag green">cheapest</span>' : (mult ? `<span class="tag ${mult >= 1.5 ? 'red' : ''}">${mult.toFixed(1)}×</span>` : '');
+  const vs = mult === 1 ? 'Cheapest' : (mult ? `${mult.toFixed(1)}× cheapest` : '');
   return `<tr class="${cls}">
-    <td><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a><div class="muted">${esc(it.condition || '')}${it.buyingOptions.includes('AUCTION') ? ' · auction' : ''}</div></td>
-    <td>${esc(it.seller)}<div class="muted">${esc(it.feedback || '')}%</div></td>
+    <td><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a><div class="sub">${esc(it.condition || '')}${it.buyingOptions.includes('AUCTION') ? ', auction' : ''}</div></td>
+    <td>${esc(it.seller)}<div class="sub">${esc(it.feedback || '')}% positive</div></td>
     <td class="num">${gbp(it.price)}</td>
-    <td class="num">${it.shippingKnown ? (it.shipping === 0 ? 'Free' : gbp(it.shipping)) : '<span class="muted">see listing</span>'}</td>
+    <td class="num">${it.shippingKnown ? (it.shipping === 0 ? 'Free' : gbp(it.shipping)) : '<span class="sub">See listing</span>'}</td>
     <td class="num"><strong>${gbp(it.total)}</strong></td>
-    <td>${badge}</td></tr>`;
+    <td>${vs}</td></tr>`;
 }
 const head = '<table><thead><tr><th>Item</th><th>Seller</th><th>Price</th><th>Postage</th><th>Total</th><th></th></tr></thead><tbody>';
-
 function render() {
   const view = document.querySelector('input[name=view]:checked').value;
   let html = '';
@@ -117,87 +408,44 @@ function render() {
     const by = {};
     items.forEach(i => (by[i.seller] ??= []).push(i));
     html = Object.entries(by).sort((a, b) => Math.min(...a[1].map(x => x.total)) - Math.min(...b[1].map(x => x.total)))
-      .map(([s, list]) => `<h2>${esc(s)} <span class="muted">(${list.length} items)</span></h2>` + head + list.sort((a, b) => a.total - b.total).map(i => row(i)).join('') + '</tbody></table>').join('');
+      .map(([s, list]) => `<h2>${esc(s)} <span class="count">${list.length} listing${list.length === 1 ? '' : 's'}</span></h2>` + head + list.sort((a, b) => a.total - b.total).map(i => row(i)).join('') + '</tbody></table>').join('');
   } else {
     const by = {};
     items.forEach(i => (by[keyFor(i)] ??= []).push(i));
-    const groups = Object.values(by).sort((a, b) => b.length - a.length || a[0].total - b[0].total);
-    html = groups.map(list => {
+    html = Object.values(by).sort((a, b) => b.length - a.length || a[0].total - b[0].total).map(list => {
       list.sort((a, b) => a.total - b.total);
-      const sellersN = new Set(list.map(i => i.seller)).size;
-      const label = list.length > 1 ? `${list.length} listings from ${sellersN} seller${sellersN > 1 ? 's' : ''}` : '1 listing';
-      return `<h2>${esc(list[0].title)} <span class="muted">${label}</span></h2>` + head + list.map(i => row(i, list.length > 1 ? list[0].total : null)).join('') + '</tbody></table>';
+      const n = new Set(list.map(i => i.seller)).size;
+      const label = list.length > 1 ? `${list.length} listings from ${n} seller${n > 1 ? 's' : ''}` : '1 listing';
+      return `<h2>${esc(list[0].title)} <span class="count">${label}</span></h2>` + head + list.map(i => row(i, list.length > 1 ? list[0].total : null)).join('') + '</tbody></table>';
     }).join('');
   }
-  $('#out').innerHTML = html || '<p class="muted">No results from your saved sellers.</p>';
+  $('#out').innerHTML = html || '<p class="empty">None of your sellers have a match. Try fewer words, or open the batches on eBay.</p>';
 }
 document.querySelectorAll('input[name=view]').forEach(r => r.onchange = render);
 
-// ---- link mode: eBay's own search, restricted to specific sellers, no API keys needed ----
-const batchInput = $('#batchSize');
-batchInput.value = localStorage.batchSize || 25;
-batchInput.onchange = () => { localStorage.batchSize = Math.max(1, parseInt(batchInput.value) || 25); };
-
-function ebayUrl(q, sellers, condition, maxPrice) {
-  const p = new URLSearchParams({
-    _nkw: q,
-    _sop: '15',        // sort: price + postage, lowest first
-    _fss: '1',         // enable the sellers filter
-    _saslop: '1',      // 1 = only these sellers
-    _sasl: sellers.join(','),
-  });
-  if (condition === 'NEW') p.set('LH_ItemCondition', '1000');
-  if (condition === 'USED') p.set('LH_ItemCondition', '3000');
-  if (maxPrice) p.set('_udhi', maxPrice);
-  return 'https://www.ebay.co.uk/sch/i.html?' + p;
-}
-
-async function buildLinks() {
-  const fd = new FormData($('#f'));
-  const q = fd.get('q').trim();
-  $('#err').textContent = '';
-  if (!q) { $('#err').textContent = 'Enter a search term'; return []; }
-  const { sellers } = await (await fetch('/api/sellers')).json();
-  if (!sellers.length) { $('#err').textContent = 'No sellers saved yet. Add some in the Sellers box.'; return []; }
-  const size = Math.max(1, parseInt(batchInput.value) || 25);
-  const out = [];
-  for (let i = 0; i < sellers.length; i += size) {
-    const chunk = sellers.slice(i, i + size);
-    out.push({ chunk, url: ebayUrl(q, chunk, fd.get('condition'), fd.get('maxPrice')) });
-  }
-  return out;
-}
-
-$('#linkBtn').onclick = async () => {
-  const links = await buildLinks();
-  if (!links.length) return;
-  $('#links').innerHTML = `<p class="muted">${links.length} eBay search${links.length > 1 ? 'es' : ''}, cheapest (price + postage) first.
-    ${links.length > 1 ? ' If only one tab opened, allow pop-ups for localhost, or use the links below.' : ''}</p><ol>` +
-    links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>
-      <span class="muted">${l.chunk.map(esc).join(', ')}</span></li>`).join('') + '</ol>';
-  links.forEach(l => window.open(l.url, '_blank', 'noopener'));
-};
-
-fetch('/api/config').then(r => r.json()).then(c => {
-  if (c.apiMode) { $('#apiBtn').hidden = false; $('#linkBtn').className = 'secondary'; }
-});
-
-// Enter in the search box: API search if available, otherwise open on eBay.
-$('#f').onsubmit = async e => {
-  e.preventDefault();
-  if ($('#apiBtn').hidden) return $('#linkBtn').click();
-  $('#err').textContent = ''; $('#out').innerHTML = ''; $('#status').textContent = 'Searching…'; $('#viewBar').hidden = true;
-  const p = new URLSearchParams(new FormData(e.target));
-  const r = await fetch('/api/search?' + p);
+async function compare() {
+  const q = query();
+  if (!q.q) { say('Type what you’re looking for first.', { error: true }); $('#q').focus(); return; }
+  say('Searching your sellers…');
+  $('#results').hidden = true;
+  const r = await fetch('/api/search?' + new URLSearchParams(q));
   const j = await r.json();
-  $('#status').textContent = '';
-  if (!r.ok) { $('#err').textContent = j.error; return; }
+  if (!r.ok) { say(j.error, { error: true }); return; }
   items = j.items;
-  $('#status').textContent = `${items.length} listings across ${new Set(items.map(i => i.seller)).size} of ${j.sellers} sellers`;
-  $('#viewBar').hidden = false;
+  say(`${items.length} listings from ${new Set(items.map(i => i.seller)).size} of ${j.sellers} sellers.`);
+  $('#results').hidden = false;
   render();
-};
-loadSellers();
+}
+$('#compare').onclick = compare;
+
+// ---------- start ----------
+(async () => {
+  const [s, c] = await Promise.all([fetch('/api/sellers').then(r => r.json()), fetch('/api/config').then(r => r.json())]);
+  entries = s.entries;
+  apiMode = c.apiMode;
+  if (apiMode) { $('#compare').hidden = false; $('#openAll').classList.add('quiet'); }
+  renderRoster();
+})().catch(() => say('Couldn’t reach the app. Start it with: node server.js', { error: true }));
 </script>
 </body>
 </html>

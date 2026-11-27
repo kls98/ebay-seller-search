@@ -21,20 +21,29 @@ const API = 'https://api.ebay.com';
 const MARKETPLACE = 'EBAY_GB';
 
 // ---- sellers list ----
-function parseSellers(text) {
-  const out = [];
-  // Strip "# comments" per line first, so commas inside a comment don't create fake sellers.
+// Each line: "username  # optional note". Commas also separate names.
+// Strip the comment per line first, so commas inside a note don't create fake sellers.
+function parseEntries(text) {
+  const out = [], seen = new Set();
   for (const line of text.split(/\r?\n/)) {
-    for (const raw of line.replace(/#.*/, '').split(',')) {
-      const s = raw.trim();
-      if (s && !out.includes(s)) out.push(s);
+    const hash = line.indexOf('#');
+    const names = (hash < 0 ? line : line.slice(0, hash)).split(',').map(s => s.trim()).filter(Boolean);
+    const note = hash < 0 ? '' : line.slice(hash + 1).trim();
+    for (const name of names) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      out.push({ name, note: names.length === 1 ? note : '' });
     }
   }
   return out;
 }
-const readSellers = () => {
-  try { return parseSellers(fs.readFileSync(SELLERS_FILE, 'utf8')); } catch { return []; }
+const readEntries = () => {
+  try { return parseEntries(fs.readFileSync(SELLERS_FILE, 'utf8')); } catch { return []; }
 };
+const readSellers = () => readEntries().map(e => e.name);
+const writeEntries = entries => fs.writeFileSync(SELLERS_FILE,
+  '# one eBay username per line, optional "# note" after it\n' +
+  entries.map(e => e.note ? `${e.name}  # ${e.note}` : e.name).join('\n') + '\n');
 
 // eBay occasionally returns HTML/empty bodies on errors; don't crash on JSON.parse.
 async function readJson(r) {
@@ -166,14 +175,15 @@ http.createServer(async (req, res) => {
       return send(res, 200, { apiMode: MOCK || hasKeys });
     }
     if (u.pathname === '/api/sellers' && req.method === 'GET') {
-      return send(res, 200, { sellers: readSellers() });
+      const entries = readEntries();
+      return send(res, 200, { sellers: entries.map(e => e.name), entries });
     }
     if (u.pathname === '/api/sellers' && req.method === 'POST') {
       let body = '';
       for await (const c of req) body += c;
-      const sellers = parseSellers(JSON.parse(body).text || '');
-      fs.writeFileSync(SELLERS_FILE, sellers.join('\n') + '\n');
-      return send(res, 200, { sellers });
+      const entries = parseEntries(JSON.parse(body).text || '');
+      writeEntries(entries);
+      return send(res, 200, { sellers: entries.map(e => e.name), entries });
     }
     const file = path.join(__dirname, 'public', u.pathname === '/' ? 'index.html' : u.pathname);
     if (!file.startsWith(path.join(__dirname, 'public')) || !fs.existsSync(file)) return send(res, 404, 'Not found', 'text/plain');

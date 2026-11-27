@@ -1,4 +1,4 @@
-# one eBay username per line (imported from My eBay > Saved sellers, 138 sellers)
+# one eBay username per line, optional "# note" after it
 4-star-tech-limited
 5brostore
 acs_clothing
