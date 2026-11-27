@@ -47,8 +47,13 @@
     <option value="">Any condition</option><option value="NEW">New</option><option value="USED">Used</option>
   </select>
   <input name="maxPrice" type="number" step="0.01" placeholder="Max £">
-  <button>Search</button>
+  <button id="apiBtn" hidden>Search</button>
+  <button type="button" id="linkBtn">Open on eBay</button>
+  <label class="muted" title="How many sellers go into one eBay search. eBay caps this; lower it if results ignore some sellers.">
+    Sellers per tab <input id="batchSize" type="number" min="1" max="50" style="width:60px">
+  </label>
 </form>
+<div id="links"></div>
 
 <div id="err"></div>
 <div id="status" class="muted"></div>
@@ -128,8 +133,59 @@ function render() {
 }
 document.querySelectorAll('input[name=view]').forEach(r => r.onchange = render);
 
+// ---- link mode: eBay's own search, restricted to specific sellers, no API keys needed ----
+const batchInput = $('#batchSize');
+batchInput.value = localStorage.batchSize || 10;
+batchInput.onchange = () => { localStorage.batchSize = Math.max(1, parseInt(batchInput.value) || 10); };
+
+function ebayUrl(q, sellers, condition, maxPrice) {
+  const p = new URLSearchParams({
+    _nkw: q,
+    _sop: '15',        // sort: price + postage, lowest first
+    _fss: '1',         // enable the sellers filter
+    _saslop: '1',      // 1 = only these sellers
+    _sasl: sellers.join(','),
+  });
+  if (condition === 'NEW') p.set('LH_ItemCondition', '1000');
+  if (condition === 'USED') p.set('LH_ItemCondition', '3000');
+  if (maxPrice) p.set('_udhi', maxPrice);
+  return 'https://www.ebay.co.uk/sch/i.html?' + p;
+}
+
+async function buildLinks() {
+  const fd = new FormData($('#f'));
+  const q = fd.get('q').trim();
+  $('#err').textContent = '';
+  if (!q) { $('#err').textContent = 'Enter a search term'; return []; }
+  const { sellers } = await (await fetch('/api/sellers')).json();
+  if (!sellers.length) { $('#err').textContent = 'No sellers saved yet. Add some in the Sellers box.'; return []; }
+  const size = Math.max(1, parseInt(batchInput.value) || 10);
+  const out = [];
+  for (let i = 0; i < sellers.length; i += size) {
+    const chunk = sellers.slice(i, i + size);
+    out.push({ chunk, url: ebayUrl(q, chunk, fd.get('condition'), fd.get('maxPrice')) });
+  }
+  return out;
+}
+
+$('#linkBtn').onclick = async () => {
+  const links = await buildLinks();
+  if (!links.length) return;
+  $('#links').innerHTML = `<p class="muted">${links.length} eBay search${links.length > 1 ? 'es' : ''}, cheapest (price + postage) first.
+    ${links.length > 1 ? ' If only one tab opened, allow pop-ups for localhost, or use the links below.' : ''}</p><ol>` +
+    links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>
+      <span class="muted">${l.chunk.map(esc).join(', ')}</span></li>`).join('') + '</ol>';
+  links.forEach(l => window.open(l.url, '_blank', 'noopener'));
+};
+
+fetch('/api/config').then(r => r.json()).then(c => {
+  if (c.apiMode) { $('#apiBtn').hidden = false; $('#linkBtn').className = 'secondary'; }
+});
+
+// Enter in the search box: API search if available, otherwise open on eBay.
 $('#f').onsubmit = async e => {
   e.preventDefault();
+  if ($('#apiBtn').hidden) return $('#linkBtn').click();
   $('#err').textContent = ''; $('#out').innerHTML = ''; $('#status').textContent = 'Searching…'; $('#viewBar').hidden = true;
   const p = new URLSearchParams(new FormData(e.target));
   const r = await fetch('/api/search?' + p);

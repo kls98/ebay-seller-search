@@ -23,9 +23,12 @@ const MARKETPLACE = 'EBAY_GB';
 // ---- sellers list ----
 function parseSellers(text) {
   const out = [];
-  for (const raw of text.split(/\r?\n|,/)) {
-    const s = raw.replace(/#.*/, '').trim();
-    if (s && !out.includes(s)) out.push(s);
+  // Strip "# comments" per line first, so commas inside a comment don't create fake sellers.
+  for (const line of text.split(/\r?\n/)) {
+    for (const raw of line.replace(/#.*/, '').split(',')) {
+      const s = raw.trim();
+      if (s && !out.includes(s)) out.push(s);
+    }
   }
   return out;
 }
@@ -155,6 +158,12 @@ http.createServer(async (req, res) => {
         pages: parseInt(u.searchParams.get('pages')) || 2,
       });
       return send(res, 200, data);
+    }
+    if (u.pathname === '/api/config') {
+      // Without real keys the page falls back to "open on eBay" link mode.
+      const id = process.env.EBAY_CLIENT_ID || '', secret = process.env.EBAY_CLIENT_SECRET || '';
+      const hasKeys = !!id && !!secret && id !== 'your-app-id';
+      return send(res, 200, { apiMode: MOCK || hasKeys });
     }
     if (u.pathname === '/api/sellers' && req.method === 'GET') {
       return send(res, 200, { sellers: readSellers() });
