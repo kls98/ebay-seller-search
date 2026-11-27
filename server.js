@@ -1,5 +1,5 @@
 // eBay UK saved-sellers search. Zero dependencies, needs Node 18+.
-// Run:  node server.js   then open http://localhost:3000
+// Run:  node server.js   then open http://localhost:3001
 // Offline demo (no eBay keys):  MOCK=1 node server.js
 
 const http = require('http');
@@ -14,7 +14,7 @@ try {
   }
 } catch {}
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 const MOCK = process.env.MOCK === '1';
 const SELLERS_FILE = path.join(__dirname, 'sellers.txt');
 const API = 'https://api.ebay.com';

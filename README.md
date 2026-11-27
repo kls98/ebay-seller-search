@@ -8,7 +8,7 @@ sorted by price + postage, grouped so the same item from different sellers sits 
 2. Get keys at https://developer.ebay.com (free). Create a **Production** keyset. It starts disabled:
    on the keyset page choose "Not persisting eBay data" to activate it.
 3. Copy `.env.example` to `.env` and paste your App ID / Cert ID.
-4. `node server.js` then open http://localhost:3000
+4. `node server.js` then open http://localhost:3001
 5. Open "Sellers", paste your saved sellers' usernames once (My eBay > Saved > Sellers), Save.
 
 Try it without keys first: `MOCK=1 node server.js` (PowerShell: `$env:MOCK=1; node server.js`).
