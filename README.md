@@ -52,13 +52,29 @@ The default port is 3001. To use another one, in PowerShell: `$env:PORT=3002; no
 3. If your browser only opens one tab, allow pop-ups for localhost, or click each batch's **Open** button.
    Opened batches are highlighted, so you can see which ones you've done.
 
+### Import your saved sellers from eBay
+
+You don't need to type your sellers out. Copy them straight from eBay:
+
+1. Open [My eBay → Saved sellers](https://www.ebay.co.uk/mye/myebay/savedsellers) in a new tab, signed in.
+   Scroll to the bottom so every seller has loaded.
+2. Select the whole page (Ctrl+A) and copy it (Ctrl+C).
+3. In the app, click **Edit as text**, replace what's in the box with your paste (Ctrl+A, Ctrl+V), and click **Save list**.
+
+The app recognises a paste from that page and cleans it up. It keeps only the usernames, drops page text
+like "Visit Shop" and menu items, and turns any note you've written on a seller into a `#` note beside it.
+It then checks the count against the "138 saved sellers" line on the page and tells you whether it found
+all of them. The cleaned list stays in the box for you to check, and **Undo** puts your previous list back.
+
+Saving a paste replaces your whole list. To add only a few sellers, use **Add seller** instead.
+
 ### Managing sellers
 
 Your sellers are listed on the page, grouped into their batches.
 
 - **Add**: type a username into **Add seller**. You can paste several at once, separated by commas or spaces.
 - **Remove**: hover over a name and click ×. You can undo straight away.
-- **Bulk edit**: **Edit as text** lets you edit the whole list at once.
+- **Bulk edit**: **Edit as text** lets you edit the whole list at once, or paste it from eBay as described above.
 - **Batch size**: change **Sellers per eBay search** if eBay starts ignoring sellers. 25 is tested and works.
 
 The list is saved in [sellers.txt](sellers.txt), one username per line. Anything after `#` is a note

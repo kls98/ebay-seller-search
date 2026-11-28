@@ -179,7 +179,7 @@
       <label class="visually-hidden" for="bulkText">Seller list, one username per line</label>
       <textarea id="bulkText" spellcheck="false"></textarea>
       <p><button class="btn" id="bulkSave" type="button">Save list</button>
-        <span style="color:var(--slate)">One username per line. Anything after # is a note.</span></p>
+        <span style="color:var(--slate)">One username per line, anything after # is a note. Or paste your whole My eBay saved sellers page and it’s cleaned up for you.</span></p>
     </div>
   </section>
 
@@ -369,12 +369,58 @@ $('#bulkToggle').onclick = () => {
   if (show) { $('#bulkText').value = toText(entries); $('#bulkText').focus(); }
 };
 // Saving the text list goes through the server's parser, so notes and duplicates are handled the same way as the file.
+// <ebay-paste>
+// Turn a copy of My eBay > Saved sellers into "username  # note" lines.
+// Usernames on that page are lowercase; page clutter (Summary, Visit Shop, Got it…) isn't.
+const USERNAME = /^[a-z0-9][a-z0-9._\-*]+$/;
+const PAGE_WORDS = new Set(['category']);   // lowercase words from eBay's own header
+const looksLikeEbayPaste = text => /Visit Shop|saved sellers/i.test(text);
+function cleanEbayPaste(text) {
+  const out = [];
+  let lines = text.split(/\r?\n/);
+  // The list starts after "138 saved sellers" and ends at eBay's footer, when those are in the paste.
+  const start = lines.findIndex(l => /^\s*\d+\s+saved sellers/i.test(l));
+  if (start >= 0) lines = lines.slice(start + 1);
+  const end = lines.findIndex(l => /^\s*About eBay\b/.test(l));
+  if (end >= 0) lines = lines.slice(0, end);
+  for (const raw of lines) {
+    const line = raw.trim();
+    const quoted = line.match(/^"(.*)"$/);
+    if (quoted) {   // a seller note, shown under the seller it belongs to
+      if (out.length) out[out.length - 1].note = quoted[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      continue;
+    }
+    const words = line.split(/\s+/).filter(Boolean);
+    if (words.length && words.every(w => USERNAME.test(w) && !PAGE_WORDS.has(w)) && !/^\d+$/.test(words.join(''))) {
+      for (const name of words) if (!out.some(e => e.name === name)) out.push({ name, note: '' });
+    }
+  }
+  const claimed = text.match(/(\d+)\s+saved sellers/i);
+  return { entries: out, expected: claimed ? +claimed[1] : null };
+}
+// </ebay-paste>
+
+// Saving the text list goes through the server's parser, so notes and duplicates are handled the same way as the file.
 $('#bulkSave').onclick = async () => {
-  const r = await fetch('/api/sellers', { method: 'POST', body: JSON.stringify({ text: $('#bulkText').value }) });
+  let text = $('#bulkText').value, report = null;
+  if (looksLikeEbayPaste(text)) {
+    const { entries: found, expected } = cleanEbayPaste(text);
+    if (!found.length) { say('That looks like the eBay saved sellers page, but no usernames were found in it.', { error: true }); return; }
+    text = toText(found);
+    $('#bulkText').value = text;   // show the cleaned list
+    report = expected == null ? `Found ${found.length} sellers in your eBay page.`
+      : found.length === expected ? `Found all ${expected} sellers from your eBay page.`
+      : `Found ${found.length} sellers, but eBay says you have ${expected}. Check the list for missing names.`;
+  }
+  const before = entries.slice();
+  const r = await fetch('/api/sellers', { method: 'POST', body: JSON.stringify({ text }) });
   if (!r.ok) { say('Couldn’t save the seller list. Is the app still running?', { error: true }); return; }
   entries = (await r.json()).entries;
   renderRoster();
-  say(`Saved ${entries.length} sellers.`);
+  say(report ? `${report} Saved.` : `Saved ${entries.length} sellers.`, {
+    error: report != null && report.includes('but eBay says'),
+    undo: async () => { await save(before); $('#bulkText').value = toText(entries); say(`Put back your previous ${entries.length} sellers.`); },
+  });
 };
 
 // ---------- API mode: compare results on this page (needs eBay keys) ----------
